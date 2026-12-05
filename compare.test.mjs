@@ -16,10 +16,10 @@ bag1=,id=5573
     { id: '6504', slot: 'main_hand', name: 'Wingblade', equipped: false, modifiers: [] },
   ]);
 });
-import { compareScores, defaultWeaponWeights, defaultWeights, emptyStats, itemIdFromInput, itemReferenceFromInput, parseTooltipStats, parseTooltipWeapon, parseTooltipWeaponDamage, parseTooltipWeaponType, scoreItem } from './src/compare.ts';
+import { WEIGHT_PROFILES, compareScores, defaultWeaponWeights, defaultWeights, emptyStats, itemIdFromInput, itemReferenceFromInput, parseTooltipStats, parseTooltipWeapon, parseTooltipWeaponDamage, parseTooltipWeaponType, scoreItem } from './src/compare.ts';
 
 test('scores stats with the provided weights', () => {
-  assert.equal(scoreItem({ ...emptyStats(), agility: 10, expertise: 5 }, defaultWeights()), 28.6);
+  assert.ok(Math.abs(scoreItem({ ...emptyStats(), agility: 10, expertise: 5 }, defaultWeights()) - 34.7) < 0.00001);
 });
 
 test('identifies the higher displayed score and ties', () => {
@@ -48,19 +48,28 @@ test('preserves bonus IDs from Wowhead URLs', () => {
   assert.equal(itemReferenceFromInput('https://www.wowhead.com/forever/item=15242?bonus=bad'), null);
 });
 
+test('includes end-game weight profiles and defaults to Mutilate', () => {
+  assert.deepEqual(defaultWeights(), WEIGHT_PROFILES.mutilate.weights);
+  assert.equal(Object.keys(WEIGHT_PROFILES).length, 6);
+  assert.equal(WEIGHT_PROFILES.mutilate.weights.expertise, 2.92);
+  assert.equal(WEIGHT_PROFILES.sinister.weights.hit, 1.98);
+  assert.equal(WEIGHT_PROFILES.backstab.weights.haste, 1.67);
+});
+
 test('scores weapon DPS using the selected hand weight', () => {
   const stats = { ...emptyStats(), agility: 3 };
   const weights = defaultWeaponWeights();
-  assert.ok(Math.abs(scoreItem(stats, defaultWeights(), 15.71, weights.mainHand) - 159.2151) < 0.00001);
-  assert.ok(Math.abs(scoreItem(stats, defaultWeights(), 15.71, weights.offHand) - 35.2632) < 0.00001);
-  assert.equal(scoreItem(stats, defaultWeights()), 5.1);
+  assert.ok(Math.abs(scoreItem(stats, defaultWeights(), 15.71, weights.mainHand) - 160.1451) < 0.00001);
+  assert.ok(Math.abs(scoreItem(stats, defaultWeights(), 15.71, weights.offHand) - 36.1932) < 0.00001);
+  assert.ok(Math.abs(scoreItem(stats, defaultWeights()) - 6.03) < 0.00001);
 });
 
 test('parses melee weapon DPS and speed without treating armor or ranged weapons as melee weapons', () => {
   assert.deepEqual(parseTooltipWeapon('<!--scstart2:15--><span>Dagger</span><!--spd-->1.40<!--dps-->(15.71 damage per second)'), { dps: 15.71, speed: 1.4 });
   assert.equal(parseTooltipWeapon('<!--stat3-->+3 Agility'), null);
   assert.equal(parseTooltipWeapon('<!--dps-->(15.71 damage per second)'), undefined);
-  assert.equal(parseTooltipWeapon('<!--scstart2:2--><span>Bow</span><!--dps-->(18.00 damage per second)'), undefined);
+  assert.deepEqual(parseTooltipWeapon('<!--scstart2:2--><span>Bow</span><!--spd-->2.70<!--dps-->(18.00 damage per second)'), { dps: 0, speed: 2.7 });
+  assert.deepEqual(parseTooltipWeapon('<td>Thrown</td><!--scstart2:16-->'), { dps: 0, speed: null });
   assert.equal(parseTooltipWeapon('<!--scstart2:15--><span>Dagger</span><!--dps-->(0 damage per second)'), undefined);
   assert.equal(parseTooltipWeapon('<!--scstart2:15--><span>Dagger</span>'), undefined);
 });

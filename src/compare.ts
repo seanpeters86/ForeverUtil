@@ -34,7 +34,18 @@ export function parseTooltipWeaponDamage(tooltip: string): { min: number; max: n
 
 export const defaultWeaponWeights = (): WeaponWeights => ({ mainHand: 9.81, offHand: 1.92 });
 
-export const defaultWeights = (): StatValues => Object.fromEntries(STATS.map(stat => [stat.key, stat.weight])) as StatValues;
+export type WeightProfile = 'mutilate' | 'hemo' | 'hemo-seal-fate' | 'sinister' | 'venom' | 'backstab' | 'custom';
+
+export const WEIGHT_PROFILES: Record<Exclude<WeightProfile, 'custom'>, { label: string; description: string; weights: StatValues }> = {
+  mutilate: { label: 'Assassination / Mutilate', description: 'Assassination / Mutilate', weights: { expertise: 2.92, agility: 2.01, crit: 1.89, strength: 1.10, attackPower: 1.00, hit: 2.02, haste: 1.60, spellPenetration: 0.87, armorPenetration: 0.45, stamina: 0.01 } },
+  hemo: { label: 'Subtlety / Hemo', description: 'Subtlety / Hemo', weights: { expertise: 2.29, agility: 1.88, crit: 1.57, strength: 1.10, attackPower: 1.00, hit: 1.82, haste: 1.60, spellPenetration: 0.44, armorPenetration: 0.25, stamina: 0.01 } },
+  'hemo-seal-fate': { label: 'Subtlety / Hemo Seal Fate', description: 'Subtlety / Hemo Seal Fate', weights: { expertise: 2.34, agility: 1.90, crit: 1.67, strength: 1.10, attackPower: 1.00, hit: 1.71, haste: 1.44, spellPenetration: 0.71, armorPenetration: 0.30, stamina: 0.01 } },
+  sinister: { label: 'Combat / Sinister Strike', description: 'Combat / Sinister Strike', weights: { expertise: 2.52, agility: 1.90, crit: 1.58, strength: 1.10, attackPower: 1.00, hit: 1.98, haste: 1.36, spellPenetration: 0.40, armorPenetration: 0.39, stamina: 0.01 } },
+  venom: { label: 'Combat / Venom', description: 'Combat / Venom', weights: { expertise: 2.49, agility: 1.88, crit: 1.62, strength: 1.10, attackPower: 1.00, hit: 2.13, haste: 1.42, spellPenetration: 0.63, armorPenetration: 0.38, stamina: 0.01 } },
+  backstab: { label: 'Combat / Backstab', description: 'Combat / Backstab', weights: { expertise: 2.46, agility: 1.83, crit: 1.45, strength: 1.10, attackPower: 1.00, hit: 1.88, haste: 1.67, spellPenetration: 0.42, armorPenetration: 0.42, stamina: 0.01 } },
+};
+
+export const defaultWeights = (): StatValues => ({ ...WEIGHT_PROFILES.mutilate.weights });
 export const emptyStats = (): StatValues => Object.fromEntries(STATS.map(stat => [stat.key, 0])) as StatValues;
 
 export function scoreItem(stats: StatValues, weights: StatValues, weaponDps = 0, weaponWeight = 0): number {
@@ -44,14 +55,19 @@ export function scoreItem(stats: StatValues, weights: StatValues, weaponDps = 0,
 export function parseTooltipWeapon(tooltip: string): WeaponData | null | undefined {
   const subclass = tooltip.match(/<!--scstart2:(\d+)-->/)?.[1];
   const dps = tooltip.match(/<!--dps-->\s*\(\s*([\d.,]+)\s+damage per second/i)?.[1];
-  if (!subclass) return dps ? undefined : null;
+  if (!subclass) {
+    const rangedSlot = /<td[^>]*>\s*(?:Ranged|Ranged Right|Thrown|Wand)\s*<\/td>/i.test(tooltip);
+    return rangedSlot ? { dps: 0, speed: null } : dps ? undefined : null;
+  }
+  const speedText = tooltip.match(/<!--spd-->\s*([\d.]+)/)?.[1];
+  const speed = speedText ? Number(speedText) : null;
+  const normalizedSpeed = speed && Number.isFinite(speed) ? speed : null;
+  if ([2, 3, 16, 18, 19].includes(Number(subclass))) return { dps: 0, speed: normalizedSpeed };
   if (![0, 1, 4, 5, 6, 7, 8, 10, 13, 15].includes(Number(subclass))) return undefined;
   if (!dps) return undefined;
   const value = Number(dps.replaceAll(',', ''));
   if (!Number.isFinite(value) || value <= 0) return undefined;
-  const speedText = tooltip.match(/<!--spd-->\s*([\d.]+)/)?.[1];
-  const speed = speedText ? Number(speedText) : null;
-  return { dps: value, speed: speed && Number.isFinite(speed) ? speed : null };
+  return { dps: value, speed: normalizedSpeed };
 }
 
 export function compareScores(equipped: number, candidate: number): { winner: 0 | 1 | null; difference: number } {

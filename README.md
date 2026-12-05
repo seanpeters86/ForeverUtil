@@ -1,6 +1,6 @@
 # ForeverUtil
 
-A World of Warcraft Forever toolkit built with TypeScript 7, Effect 4, and Vite. The item comparison tool scores two items using editable stat weights, including a Subtlety - Questing rogue preset. Comparisons and custom weights are stored locally in the browser.
+A World of Warcraft Forever toolkit built with TypeScript 7, Effect 4, and Vite. The item comparison tool scores two items using editable stat weights and end-game Rogue presets for Mutilate, Hemo, Hemo Seal Fate, Sinister Strike, Venom, and Backstab. Comparisons and custom weights are stored locally in the browser.
 
 ## Use
 
@@ -10,7 +10,7 @@ Name search loads the community-maintained [Forever item cache](https://github.c
 
 The appearance follows your system's light or dark preference until you choose a mode with the theme button. Your choice is saved in the browser.
 
-Scores sum stat values multiplied by their weights, plus weapon DPS multiplied by the selected hand's weight. The default 9.81 main-hand and 1.92 off-hand EP per weapon DPS are editable estimates from a [SixtySim level-60 pre-raid benchmark](https://sixtysim.com/guides/rogue/subtlety/stats/), not validated questing weights. Compare weapons for the same hand. Melee weapon DPS and speed are imported from Wowhead; weapon DPS can also be entered manually. Ranged weapons are not imported as melee weapon DPS.
+Scores sum stat values multiplied by their weights, plus weapon DPS multiplied by the selected hand's weight. End-game stat presets are imported from the [Rogue Handbook](https://wowrogue.gg/) for Assassination Mutilate, Subtlety Hemo, Subtlety Hemo Seal Fate, Combat Sinister Strike, Combat Venom, and Combat Backstab. Assassination Mutilate is the default; the leveling Questing preset has been removed. Custom weights remain editable and stored locally. The default 9.81 main-hand and 1.92 off-hand EP per weapon DPS are editable estimates from the existing level-60 benchmark, not validated per-spec weapon values. Compare weapons for the same hand. Melee weapon DPS and speed are imported from Wowhead; weapon DPS can also be entered manually. Ranged weapons are not imported as melee weapon DPS.
 
 The separate combat effects of weapon speed and type, poisons, procs, set bonuses, gems, enchants, caps, and other effects are not modeled. A DPS-only estimate can rank weapons incorrectly, especially when speeds differ. Verify imported stats against the tooltip and use a character-specific simulation for a more reliable comparison.
 
