@@ -4,7 +4,7 @@ import { slotGroup, tooltipSlot } from './simc.ts';
 import type { GearSlot, SimcItem, WeaponPlaystyle } from './simc.ts';
 import type { SearchItem } from './wowhead.ts';
 
-export type DungeonGear = { item: SimcItem; tooltip: string };
+export type DungeonGear = { item: SimcItem; tooltip: string; icon?: string | undefined; quality?: number | undefined };
 export type DungeonOffer = { item: SearchItem; dungeon: string; bosses: readonly string[]; slot: GearSlot; gain: number };
 export type DungeonRank = { dungeon: string; total: number; best: DungeonOffer[]; offers: DungeonOffer[] };
 type GearData = { tooltip: string; id: string };
@@ -78,6 +78,10 @@ export function simcCharacter(input: string): { level: number } | null {
   return classes.length === 1 && classes[0]?.[1]?.toLowerCase() === 'rogue' && Number.isInteger(level) && level > 0 ? { level } : null;
 }
 
+export function hasUnsupportedDungeonModifiers(item: SimcItem): boolean {
+  return item.modifiers.some(modifier => !/^(?:enchant_id|content_tuning)=\d+$/.test(modifier));
+}
+
 function plainText(html: string): string {
   return html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ');
 }
@@ -98,7 +102,7 @@ export function rogueEligible(tooltip: string, level: number): boolean {
   return true;
 }
 
-function eligibleHand(tooltip: string, slot: GearSlot, playstyle: WeaponPlaystyle, daggerOffHand: boolean): boolean {
+export function eligibleHand(tooltip: string, slot: GearSlot, playstyle: WeaponPlaystyle, daggerOffHand: boolean): boolean {
   const info = tooltipSlot(tooltip);
   if (!info || info.group !== slotGroup(slot)) return false;
   if (info.group !== 'weapons') return true;
@@ -110,7 +114,20 @@ function eligibleHand(tooltip: string, slot: GearSlot, playstyle: WeaponPlaystyl
   return true;
 }
 
-function itemScore(tooltip: string, slot: GearSlot, weights: StatValues, weaponWeights: WeaponWeights): number {
+export function weaponBaselineEligible(gear: DungeonGear, slot: 'main_hand' | 'off_hand', playstyle: WeaponPlaystyle, daggerOffHand: boolean): boolean {
+  return rogueWeaponHand(gear.tooltip) && eligibleHand(gear.tooltip, slot, playstyle, daggerOffHand);
+}
+
+function rogueWeaponHand(tooltip: string): boolean {
+  const info = tooltipSlot(tooltip);
+  return info?.group === 'weapons' && (info.hand === 'main' || info.hand === 'off' || info.hand === 'both');
+}
+
+export function weaponBaselinesConflict(first: DungeonGear, second: DungeonGear): boolean {
+  return first === second || (first.item.id === second.item.id && (/\bUnique(?:-Equipped)?\b/i.test(first.tooltip) || /\bUnique(?:-Equipped)?\b/i.test(second.tooltip)));
+}
+
+export function itemScore(tooltip: string, slot: GearSlot, weights: StatValues, weaponWeights: WeaponWeights): number {
   const weapon = parseTooltipWeapon(tooltip);
   const handWeight = slot === 'main_hand' ? weaponWeights.mainHand : slot === 'off_hand' ? weaponWeights.offHand : 0;
   return scoreItem(parseTooltipStats(tooltip), weights, weapon?.dps ?? 0, handWeight);
