@@ -32,7 +32,6 @@ async function load(item: SimcItem): Promise<Loaded> {
   else if (slot.group !== slotGroup(item.slot)) issues.push('Slot does not match export');
   if (slot?.group === 'weapons' && (weapon == null || slot.hand === 'unknown' || slot.hand === 'two')) issues.push('Weapon or hand data unsupported');
   if (slot?.group === 'weapons' && !type) issues.push('Rogue weapon type unknown or unsupported');
-  if (slot?.group === 'ranged') issues.push('Ranged weapon DPS not modeled');
   if (item.modifiers.length) issues.push(`Modifiers not modeled: ${item.modifiers.join(', ')}`);
   if (/\bUnique(?:-Equipped)?\b/i.test(result.tooltip)) issues.push('Unique restriction needs verification');
   if (item.bonus) {
@@ -137,7 +136,9 @@ export function setupInventory(getWeights: () => Weights, loadIndex: () => Promi
       const ranked = ready.map(({ entry, index }) => ({ index, name: entry.data!.name, score: scoreItem(entry.data!.stats, weights) })).sort((left, right) => right.score - left.score);
       const best = ranked[0];
       if (best) for (const item of ranked) if (item.score.toFixed(2) === best.score.toFixed(2)) recommended.set(item.index, 'Highest score');
-      summary.innerHTML = `<strong>${unresolved.length ? 'Provisional highest score' : 'Highest estimated score'}</strong> · ${escapeHTML(best?.name)} · ${best?.score.toFixed(2)} EP${unresolved.length ? ` · ${unresolved.length} unchecked` : ''}${selected === 'finger' || selected === 'trinket' ? ' · Check both equipped slots and unique restrictions.' : ''}`;
+      const bestEntry = best ? entries[best.index] : undefined;
+      const bestIcon = bestEntry?.data?.icon && /^[a-z0-9_]+$/i.test(bestEntry.data.icon) ? `<img src="https://wow.zamimg.com/images/wow/icons/medium/${bestEntry.data.icon}.jpg" alt="">` : '<span aria-hidden="true">◆</span>';
+      summary.innerHTML = `<div class="inventory-summary-best"><div class="recommendation-icon">${bestIcon}</div><div><strong>${unresolved.length ? 'Provisional highest score' : 'Highest estimated score'}</strong><span> · ${escapeHTML(best?.name)} · ${best?.score.toFixed(2)} EP${unresolved.length ? ` · ${unresolved.length} unchecked` : ''}${selected === 'finger' || selected === 'trinket' ? ' · Check both equipped slots and unique restrictions.' : ''}</span></div></div>`;
     } else summary.textContent = `${unresolved.length} item(s) need attention before ranking.`;
     const removeIcon = createElement(X, { width: 16, height: 16, 'aria-hidden': 'true' }).outerHTML;
     list.innerHTML = visible.map(({ entry, index }) => {
@@ -145,7 +146,8 @@ export function setupInventory(getWeights: () => Weights, loadIndex: () => Promi
       const details = entry.loading ? 'Loading item data...' : entry.error || (data?.issues.length ? data.issues.join(' · ') : `${entry.item.equipped ? `Equipped: ${entry.item.slot.replaceAll('_', ' ')}` : 'Candidate'}${selected === 'weapons' ? ` · ${data?.type ?? 'Unknown type'} · ${data?.speed ? `${data.speed.toFixed(2)}s` : 'Speed unknown'} · ${data?.dps?.toFixed(2)} DPS · ${data?.damage ? `${data.damage.min}-${data.damage.max} damage` : 'Damage unknown'}` : ''}${data?.hand && data.hand !== 'unknown' ? ` · ${data.hand === 'both' ? 'Either hand' : `${data.hand} hand`}` : ''}`);
       const score = data && !data.issues.length ? selected === 'weapons' && typeof data.dps === 'number' ? `<small>${[data.hand !== 'off' ? `MH ${scoreItem(data.stats, weights, data.dps, weaponWeights.mainHand).toFixed(2)}` : '', data.hand !== 'main' ? `OH ${scoreItem(data.stats, weights, data.dps, weaponWeights.offHand).toFixed(2)}` : ''].filter(Boolean).join(' · ')} EP</small>` : `${scoreItem(data.stats, weights).toFixed(2)} EP` : '—';
       const recommendation = recommended.get(index);
-      return `<div class="inventory-row${recommendation ? ' is-recommended' : ''}"><div class="inventory-name"${qualityAttribute(entry)}><a href="${itemUrl(entry)}" target="_blank" rel="noopener noreferrer">${escapeHTML(data?.name || entry.item.name)}</a>${recommendation ? `<span class="inventory-recommendation">${provisional ? 'Provisional' : 'Top pick'} · ${recommendation}</span>` : ''}<small>${escapeHTML(details)}${entry.item.bonus ? ` · Bonus ${escapeHTML(entry.item.bonus)}` : ''}</small></div><div class="inventory-score">${score}</div><button type="button" class="icon-button inventory-remove" data-index="${index}" title="Remove item" aria-label="Remove ${escapeHTML(data?.name || entry.item.name)}">${removeIcon}</button></div>`;
+      const itemIcon = data?.icon && /^[a-z0-9_]+$/i.test(data.icon) ? `<img src="https://wow.zamimg.com/images/wow/icons/medium/${data.icon}.jpg" alt="">` : '<span aria-hidden="true">◆</span>';
+      return `<div class="inventory-row${recommendation ? ' is-recommended' : ''}"><div class="inventory-item-icon"${qualityAttribute(entry)}>${itemIcon}</div><div class="inventory-name"${qualityAttribute(entry)}><a href="${itemUrl(entry)}" target="_blank" rel="noopener noreferrer">${escapeHTML(data?.name || entry.item.name)}</a>${recommendation ? `<span class="inventory-recommendation">${provisional ? 'Provisional' : 'Top pick'} · ${recommendation}</span>` : ''}<small>${escapeHTML(details)}${entry.item.bonus ? ` · Bonus ${escapeHTML(entry.item.bonus)}` : ''}</small></div><div class="inventory-score">${score}</div><button type="button" class="icon-button inventory-remove" data-index="${index}" title="Remove item" aria-label="Remove ${escapeHTML(data?.name || entry.item.name)}">${removeIcon}</button></div>`;
     }).join('');
     window.$WowheadPower?.refreshLinks();
   }

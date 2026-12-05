@@ -1,14 +1,13 @@
 import { Effect } from 'effect';
 import { ArrowLeftRight, createElement, Moon, RotateCcw, Search, Sun, X } from 'lucide';
-import { STATS, compareScores, defaultWeaponWeights, defaultWeights, emptyStats, itemReferenceFromInput, parseTooltipStats, parseTooltipWeapon, scoreItem } from './compare';
-import type { ItemReference, StatKey, StatValues, WeaponHand, WeaponWeights } from './compare';
+import { STATS, WEIGHT_PROFILES, compareScores, defaultWeaponWeights, defaultWeights, emptyStats, itemReferenceFromInput, parseTooltipStats, parseTooltipWeapon, scoreItem } from './compare';
+import type { ItemReference, StatKey, StatValues, WeaponHand, WeightProfile, WeaponWeights } from './compare';
 import { fetchItemIndex, fetchWowheadItem, qualityFromTooltip, searchItemIndex, shouldSearchAsYouType } from './wowhead';
 import type { SearchItem } from './wowhead';
 import { setupInventory } from './inventory';
 
 type Item = { name: string; stats: StatValues; source: string; id?: string; bonus?: string; icon?: string | undefined; quality?: number | undefined; weaponDps?: number | null | undefined; weaponSpeed?: number | null };
-type Profile = 'preset' | 'custom';
-type State = { items: [Item, Item]; weights: StatValues; customWeights: StatValues; weaponHand: WeaponHand; weaponWeights: WeaponWeights; customWeaponWeights: WeaponWeights; profile: Profile };
+type State = { items: [Item, Item]; weights: StatValues; customWeights: StatValues; weaponHand: WeaponHand; weaponWeights: WeaponWeights; customWeaponWeights: WeaponWeights; profile: WeightProfile };
 
 declare global {
   interface Window { $WowheadPower?: { refreshLinks: () => void } }
@@ -38,14 +37,15 @@ function loadState(): State {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Partial<State> | null;
     if (saved && Array.isArray(saved.items) && saved.items.length === 2) {
-      const profile = saved.profile === 'custom' ? 'custom' : 'preset';
+      const knownProfile = Object.hasOwn(WEIGHT_PROFILES, saved.profile ?? '') ? saved.profile as Exclude<WeightProfile, 'custom'> : 'mutilate';
+      const profile: WeightProfile = saved.profile === 'custom' ? 'custom' : knownProfile;
       const customWeights = { ...defaultWeights(), ...(saved.customWeights || (profile === 'custom' ? saved.weights : {})) };
       const customWeaponWeights = { ...defaultWeaponWeights(), ...(saved.customWeaponWeights || (profile === 'custom' ? saved.weaponWeights : {})) };
       const items = saved.items.map(item => ({ ...item, stats: { ...emptyStats(), ...item.stats } })) as [Item, Item];
-      return { items, weights: profile === 'custom' ? { ...customWeights } : defaultWeights(), customWeights, weaponHand: saved.weaponHand === 'offHand' ? 'offHand' : 'mainHand', weaponWeights: profile === 'custom' ? { ...customWeaponWeights } : defaultWeaponWeights(), customWeaponWeights, profile };
+      return { items, weights: profile === 'custom' ? { ...customWeights } : { ...WEIGHT_PROFILES[profile].weights }, customWeights, weaponHand: saved.weaponHand === 'offHand' ? 'offHand' : 'mainHand', weaponWeights: profile === 'custom' ? { ...customWeaponWeights } : defaultWeaponWeights(), customWeaponWeights, profile };
     }
   } catch { }
-  return { items: structuredClone(sampleItems), weights: defaultWeights(), customWeights: defaultWeights(), weaponHand: 'mainHand', weaponWeights: defaultWeaponWeights(), customWeaponWeights: defaultWeaponWeights(), profile: 'preset' };
+  return { items: structuredClone(sampleItems), weights: defaultWeights(), customWeights: defaultWeights(), weaponHand: 'mainHand', weaponWeights: defaultWeaponWeights(), customWeaponWeights: defaultWeaponWeights(), profile: 'mutilate' };
 }
 
 const state = loadState();
@@ -123,7 +123,7 @@ function renderItems() {
     return `<article class="item-card item-${index}">
       <div class="item-topline"><span><span class="item-number">0${index + 1}</span> ${index === 0 ? 'EQUIPPED ITEM' : 'ITEM TO COMPARE'}</span><button class="clear-item icon-button" data-index="${index}" type="button" title="Clear item" aria-label="Clear ${index === 0 ? 'equipped' : 'comparison'} item">${clearIcon}</button></div>
       <div class="item-identity"${quality === undefined ? '' : ` data-quality="${quality}"`}>${itemIcon}<div class="identity-text">${itemName}<div class="item-source"><span class="item-quality"${quality === undefined ? ' hidden' : ''}>${quality === undefined ? '' : `${qualityNames[quality]} ·`}</span> ${escapeHTML(item.source || 'Manual item')}${bonus ? ` <span>·</span> Bonus ${escapeHTML(bonus)}` : ''}<span class="weapon-speed"${item.weaponSpeed ? '' : ' hidden'}>${item.weaponSpeed ? ` · Speed ${format(item.weaponSpeed)}s` : ''}</span></div></div></div>
-      <form class="lookup-form" data-index="${index}"><div class="lookup"><label class="sr-only" for="lookup-${index}">Item name, Wowhead URL or ID</label><span class="search-icon" aria-hidden="true">${searchIcon}</span><input id="lookup-${index}" name="query" placeholder="Item name, Wowhead URL or ID" autocomplete="off"><button type="submit">Find item</button></div><label class="bonus-field" for="bonus-${index}"><span>Bonus ID <small>(optional)</small></span><input id="bonus-${index}" name="bonus" placeholder="e.g. 12721" autocomplete="off"></label></form>
+      <form class="lookup-form" data-index="${index}"><div class="lookup"><label class="sr-only" for="lookup-${index}">Item name, Wowhead URL or ID</label><button class="search-icon" type="submit" title="Find item" aria-label="Find item">${searchIcon}</button><input id="lookup-${index}" name="query" placeholder="Item name, Wowhead URL or ID" autocomplete="off"><button class="lookup-submit" type="submit">Find item</button></div><label class="bonus-field" for="bonus-${index}"><span>Bonus ID <small>(optional)</small></span><input id="bonus-${index}" name="bonus" placeholder="e.g. 12721" autocomplete="off"></label></form>
       <p class="lookup-message" id="message-${index}" aria-live="polite"></p>
       <div class="search-results" id="results-${index}" aria-label="Item search results" hidden></div>
       <div class="score-line"><div><span class="score-label">WEIGHTED SCORE</span><div><strong id="score-${index}">0.00</strong><span class="score-unit"> EP</span></div></div><span class="score-tag" id="tag-${index}"></span></div>
@@ -140,9 +140,9 @@ function renderTable() {
 function renderWeights() {
   profileElement.value = state.profile;
   weaponHandElement.value = state.weaponHand;
-  element('#profile-description').textContent = state.profile === 'preset' ? 'Subtlety / Questing' : 'Your custom weights';
-  weightsElement.innerHTML = STATS.map(stat => `<label class="weight-row"><span>${stat.label}</span><span class="weight-control"><input type="number" step="0.01" min="0" data-stat="${stat.key}" value="${escapeHTML(state.weights[stat.key])}" aria-label="${stat.label} weight"><small>EP</small></span></label>`).join('');
-  weaponWeightsElement.innerHTML = (['mainHand', 'offHand'] as const).map(hand => `<label class="weight-row"><span>${hand === 'mainHand' ? 'Main-hand DPS' : 'Off-hand DPS'}</span><span class="weight-control"><input type="number" step="0.01" min="0" data-hand="${hand}" value="${escapeHTML(state.weaponWeights[hand])}" aria-label="${hand === 'mainHand' ? 'Main-hand' : 'Off-hand'} weapon DPS weight"><small>EP</small></span></label>`).join('');
+  element('#profile-description').textContent = state.profile === 'custom' ? 'Your custom weights' : WEIGHT_PROFILES[state.profile].description;
+  weightsElement.innerHTML = STATS.map(stat => `<div class="weight-row"><span>${stat.label}</span><span class="weight-control"><input type="number" step="0.01" min="0" data-stat="${stat.key}" value="${escapeHTML(state.weights[stat.key])}" aria-label="${stat.label} weight"><small>EP</small></span></div>`).join('');
+  weaponWeightsElement.innerHTML = (['mainHand', 'offHand'] as const).map(hand => `<div class="weight-row"><span>${hand === 'mainHand' ? 'Main-hand DPS' : 'Off-hand DPS'}</span><span class="weight-control"><input type="number" step="0.01" min="0" data-hand="${hand}" value="${escapeHTML(state.weaponWeights[hand])}" aria-label="${hand === 'mainHand' ? 'Main-hand' : 'Off-hand'} weapon DPS weight"><small>EP</small></span></div>`).join('');
 }
 
 function updateResults() {
@@ -188,9 +188,9 @@ function renderAll() { renderItems(); renderTable(); renderWeights(); updateResu
 
 async function importItem(index: 0 | 1, reference: ItemReference, form: HTMLFormElement, version: number) {
   const message = element(`#message-${index}`);
-  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (!button) return;
-  button.disabled = true;
+  const buttons = form.querySelectorAll<HTMLButtonElement>('button[type="submit"]');
+  if (!buttons.length) return;
+  buttons.forEach(button => { button.disabled = true; });
   element<HTMLElement>(`#results-${index}`).hidden = true;
   message.textContent = 'Looking up item...';
   try {
@@ -207,7 +207,7 @@ async function importItem(index: 0 | 1, reference: ItemReference, form: HTMLForm
   } catch {
     if (!form.isConnected || lookupVersions[index] !== version) return;
     message.textContent = 'Could not load this item. Check the ID or try again later.';
-    button.disabled = false;
+    form.querySelectorAll<HTMLButtonElement>('button[type="submit"]').forEach(button => { button.disabled = false; });
   }
 }
 
@@ -224,8 +224,7 @@ itemsElement.addEventListener('input', event => {
       results.hidden = true;
     }
     element(`#message-${index}`).textContent = '';
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (button) button.disabled = false;
+    form.querySelectorAll<HTMLButtonElement>('button[type="submit"]').forEach(button => { button.disabled = false; });
     if ((event.target.name === 'query' || results.hidden) && !(event instanceof InputEvent && event.isComposing)) scheduleNameSearch(form, index);
   } else if (event.target.matches('.item-name')) {
     state.items[itemIndex(event.target.dataset.index)].name = event.target.value;
@@ -256,6 +255,18 @@ itemsElement.addEventListener('click', event => {
   renderAll();
 });
 
+document.addEventListener('pointerdown', event => {
+  if (!(event.target instanceof Element)) return;
+  const insideLookup = event.target.closest('.lookup-form, .search-results');
+  if (insideLookup) return;
+  document.querySelectorAll<HTMLElement>('.search-results').forEach(results => { results.hidden = true; });
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  document.querySelectorAll<HTMLElement>('.search-results').forEach(results => { results.hidden = true; });
+});
+
 itemsElement.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target;
@@ -279,9 +290,9 @@ itemsElement.addEventListener('submit', async event => {
   }
   if (/^\d+$/.test(query) || /^https?:\/\//i.test(query)) { message.textContent = 'Enter a valid Wowhead item URL or positive item ID.'; return; }
   if (query.length < 2) { message.textContent = 'Enter at least two characters to search.'; return; }
-  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (!button) return;
-  button.disabled = true;
+  const buttons = form.querySelectorAll<HTMLButtonElement>('button[type="submit"]');
+  if (!buttons.length) return;
+  buttons.forEach(button => { button.disabled = true; });
   results.hidden = true;
   message.textContent = 'Searching Forever items...';
   try {
@@ -299,7 +310,7 @@ itemsElement.addEventListener('submit', async event => {
     if (!form.isConnected || lookupVersions[index] !== version) return;
     message.textContent = 'Search is unavailable. Try a Wowhead URL or item ID.';
   }
-  button.disabled = false;
+  buttons.forEach(button => { button.disabled = false; });
 });
 
 tableElement.addEventListener('input', event => {
@@ -316,7 +327,7 @@ tableElement.addEventListener('input', event => {
 });
 
 function useCustomProfile() {
-  if (state.profile === 'preset') {
+  if (state.profile !== 'custom') {
     state.customWeights = { ...state.weights };
     state.customWeaponWeights = { ...state.weaponWeights };
   }
@@ -351,14 +362,15 @@ weaponHandElement.addEventListener('change', () => {
 });
 
 profileElement.addEventListener('change', () => {
-  state.profile = profileElement.value === 'custom' ? 'custom' : 'preset';
-  state.weights = state.profile === 'preset' ? defaultWeights() : { ...state.customWeights };
-  state.weaponWeights = state.profile === 'preset' ? defaultWeaponWeights() : { ...state.customWeaponWeights };
+  const selected = profileElement.value as WeightProfile;
+  state.profile = selected === 'custom' || Object.hasOwn(WEIGHT_PROFILES, selected) ? selected : 'mutilate';
+  state.weights = state.profile === 'custom' ? { ...state.customWeights } : { ...WEIGHT_PROFILES[state.profile].weights };
+  state.weaponWeights = state.profile === 'custom' ? { ...state.customWeaponWeights } : defaultWeaponWeights();
   renderWeights(); updateResults(); save();
 });
 const resetButton = element<HTMLButtonElement>('#reset-weights');
 resetButton.replaceChildren(createElement(RotateCcw, { width: 14, height: 14, 'aria-hidden': 'true' }), ' Reset to preset');
-resetButton.addEventListener('click', () => { state.weights = defaultWeights(); state.weaponWeights = defaultWeaponWeights(); state.profile = 'preset'; renderWeights(); updateResults(); save(); });
+resetButton.addEventListener('click', () => { state.weights = defaultWeights(); state.weaponWeights = defaultWeaponWeights(); state.profile = 'mutilate'; renderWeights(); updateResults(); save(); });
 const swapButton = element<HTMLButtonElement>('#swap');
 swapButton.replaceChildren(createElement(ArrowLeftRight, { width: 16, height: 16, 'aria-hidden': 'true' }), ' Swap items');
 swapButton.addEventListener('click', () => { state.items.reverse(); renderAll(); });
