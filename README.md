@@ -47,4 +47,6 @@ Open the URL printed by Vite. Run `npm test` for the focused tests and `npm run 
 
 In the repository's **Settings > Pages**, set the source to **GitHub Actions**. Push to `main` or `master` to run the included test, build, and deployment workflow. The site will be available at `https://<username>.github.io/ForeverUtil/` once the workflow completes.
 
+The workflow builds and uploads the Pages artifact before starting a separate deployment job. Each build attempt uses a distinct artifact name so rerunning a build does not confuse deployment with an older artifact.
+
 World of Warcraft is a trademark of Blizzard Entertainment. Item information and tooltips are provided by Wowhead.
