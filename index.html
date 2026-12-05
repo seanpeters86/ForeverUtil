@@ -21,7 +21,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="ForeverUtil home"><span class="brand-mark">F<span>.</span></span><span>FOREVER<span>UTIL</span></span></a>
-    <nav aria-label="Main navigation"><a class="nav-active" href="#compare" data-view="compare">Item compare</a><a href="#inventory" data-view="inventory">My gear</a></nav>
+    <nav aria-label="Main navigation"><a class="nav-active" href="#compare" data-view="compare">Item compare</a><a href="#inventory" data-view="inventory">My gear</a><a href="#dungeons" data-view="dungeons">Dungeons</a></nav>
     <div class="top-right"><span class="status-dot"></span> WOW FOREVER <span class="top-separator"></span> <a href="https://www.wowhead.com/forever" target="_blank" rel="noopener noreferrer">Wowhead <span aria-hidden="true">↗</span></a><button id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode"></button></div>
   </header>
 
@@ -62,6 +62,23 @@
           <p id="inventory-message" class="lookup-message" aria-live="polite"></p><div id="inventory-results" class="search-results" hidden></div>
         </div>
         <div class="disclaimer"><span>i</span><p>Scores are estimates. Weapon type filters the selected setup, but speed effects, weapon type bonuses, poisons, procs, set bonuses, gems, enchants and caps are not scored. Check class, level and weapon proficiency in game. Unresolved items can change the result.</p></div>
+      </section>
+
+      <section id="dungeon-workspace" class="inventory" aria-labelledby="dungeon-title" hidden>
+        <div class="section-heading"><div><div class="section-kicker">PLAN YOUR FARM</div><h2 id="dungeon-title">Dungeon upgrades</h2></div></div>
+        <form id="dungeon-form" class="simc-form">
+          <label for="dungeon-simc">ROGUE SIMC ADDON EXPORT</label>
+          <textarea id="dungeon-simc" rows="5" placeholder="Paste your complete Rogue SimC addon export"></textarea>
+          <div class="weapon-setup-controls">
+            <label for="dungeon-playstyle">WEAPON SETUP</label>
+            <select id="dungeon-playstyle"><option value="mutilate">Mutilate / dual daggers</option><option value="subtlety-swap">Subtlety / Ambush swap</option><option value="dagger">Dagger / Backstab</option><option value="combat">Combat / non-dagger</option><option value="custom">Custom / any weapon</option></select>
+            <label class="dagger-option"><input id="dungeon-dagger" type="checkbox" checked> Dagger off hand</label>
+          </div>
+          <div class="form-actions"><button class="primary-button" type="submit">Find upgrades</button><span>Uses the selected stat weights.</span></div>
+          <p id="dungeon-message" class="lookup-message" role="status" aria-live="polite"></p>
+        </form>
+        <div id="dungeon-results" class="dungeon-results"></div>
+        <div class="disclaimer"><span>i</span><p>Totals add the best distinct item gains per equipped slot, not drop chances or clear time. Results use base item stats and are incomplete when slots or sources are missing. Check boss drops, class, level, proficiency and unique restrictions in game. Enchants, procs, weapon speed effects and other unmodeled effects are not scored.</p></div>
       </section>
 
       <aside class="weights-panel" aria-labelledby="weights-title">

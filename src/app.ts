@@ -5,6 +5,7 @@ import type { ItemReference, StatKey, StatValues, WeaponHand, WeightProfile, Wea
 import { fetchItemIndex, fetchWowheadItem, qualityFromTooltip, searchItemIndex, shouldSearchAsYouType } from './wowhead';
 import type { SearchItem } from './wowhead';
 import { setupInventory } from './inventory';
+import { setupDungeonFinder } from './dungeon-ui';
 
 type Item = { name: string; stats: StatValues; source: string; id?: string; bonus?: string; icon?: string | undefined; quality?: number | undefined; weaponDps?: number | null | undefined; weaponSpeed?: number | null };
 type State = { items: [Item, Item]; weights: StatValues; customWeights: StatValues; weaponHand: WeaponHand; weaponWeights: WeaponWeights; customWeaponWeights: WeaponWeights; profile: WeightProfile };
@@ -182,6 +183,7 @@ function updateResults() {
     element(`#table-weight-${stat.key}`).textContent = format(state.weights[stat.key]);
   }
   refreshInventory();
+  refreshDungeon();
 }
 
 function renderAll() { renderItems(); renderTable(); renderWeights(); updateResults(); save(); }
@@ -375,19 +377,22 @@ const swapButton = element<HTMLButtonElement>('#swap');
 swapButton.replaceChildren(createElement(ArrowLeftRight, { width: 16, height: 16, 'aria-hidden': 'true' }), ' Swap items');
 swapButton.addEventListener('click', () => { state.items.reverse(); renderAll(); });
 const refreshInventory = setupInventory(() => ({ weights: state.weights, weaponWeights: state.weaponWeights }), loadItemIndex);
+const refreshDungeon = setupDungeonFinder(() => ({ weights: state.weights, weaponWeights: state.weaponWeights }), loadItemIndex);
 function showView() {
   const inventory = location.hash === '#inventory';
-  element<HTMLElement>('.comparison').hidden = inventory;
+  const dungeon = location.hash === '#dungeons';
+  element<HTMLElement>('.comparison').hidden = inventory || dungeon;
   element<HTMLElement>('#gear-workspace').hidden = !inventory;
+  element<HTMLElement>('#dungeon-workspace').hidden = !dungeon;
   document.querySelectorAll<HTMLAnchorElement>('[data-view]').forEach(link => {
-    const active = link.dataset.view === (inventory ? 'inventory' : 'compare');
+    const active = link.dataset.view === (inventory ? 'inventory' : dungeon ? 'dungeons' : 'compare');
     link.classList.toggle('nav-active', active);
     if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
-  element('h1').innerHTML = inventory ? 'My gear<span>.</span>' : 'Item comparison<span>.</span>';
-  element('.page-heading p').textContent = inventory ? 'Compare the gear you already have.' : 'Know what your next upgrade is worth.';
-  element('.breadcrumb strong').textContent = inventory ? 'MY GEAR' : 'ITEM COMPARE';
-  element('.heading-meta strong').textContent = inventory ? 'MY GEAR' : 'ITEM COMPARISON';
+  element('h1').innerHTML = inventory ? 'My gear<span>.</span>' : dungeon ? 'Dungeon upgrades<span>.</span>' : 'Item comparison<span>.</span>';
+  element('.page-heading p').textContent = inventory ? 'Compare the gear you already have.' : dungeon ? 'Find the bosses worth farming.' : 'Know what your next upgrade is worth.';
+  element('.breadcrumb strong').textContent = inventory ? 'MY GEAR' : dungeon ? 'DUNGEONS' : 'ITEM COMPARE';
+  element('.heading-meta strong').textContent = inventory ? 'MY GEAR' : dungeon ? 'DUNGEON UPGRADES' : 'ITEM COMPARISON';
 }
 window.addEventListener('hashchange', showView);
 showView();
