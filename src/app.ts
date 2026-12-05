@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { ArrowLeftRight, createElement, Moon, RotateCcw, Search, Sun, X } from 'lucide';
-import { STATS, WEIGHT_PROFILES, compareScores, defaultWeaponWeights, defaultWeights, emptyStats, itemReferenceFromInput, parseTooltipStats, parseTooltipWeapon, scoreItem } from './compare';
+import { STATS, WEIGHT_PROFILES, compareScores, defaultWeaponWeights, defaultWeights, emptyStats, itemReferenceFromInput, parseTooltipPercentRatings, parseTooltipStats, parseTooltipWeapon, scoreItem } from './compare';
 import type { ItemReference, StatKey, StatValues, WeaponHand, WeightProfile, WeaponWeights } from './compare';
 import { fetchItemIndex, fetchWowheadItem, qualityFromTooltip, searchItemIndex, shouldSearchAsYouType } from './wowhead';
 import type { SearchItem } from './wowhead';
@@ -202,9 +202,11 @@ async function importItem(index: 0 | 1, reference: ItemReference, form: HTMLForm
     const name = tooltip.querySelector('b')?.textContent?.trim() || data.name;
     const quality = validQuality(data.quality) ?? qualityFromTooltip(data.tooltip);
     const weapon = parseTooltipWeapon(data.tooltip);
+    const percentRatings = parseTooltipPercentRatings(data.tooltip);
     state.items[index] = { name, ...reference, icon: data.icon, quality, weaponDps: weapon === undefined ? undefined : weapon?.dps ?? null, weaponSpeed: weapon?.speed ?? null, source: 'Wowhead Forever', stats: parseTooltipStats(data.tooltip) };
     renderAll();
-    element(`#message-${index}`).textContent = reference.bonus ? `Bonus ${reference.bonus} imported. Check the tooltip for other effects.` : 'Imported. Check the tooltip for effects and unlisted stats.';
+    const notice = percentRatings.hit || percentRatings.crit ? ' Hit/crit rating is estimated from rounded tooltip percentages.' : '';
+    element(`#message-${index}`).textContent = (reference.bonus ? `Bonus ${reference.bonus} imported. Check the tooltip for other effects.` : 'Imported. Check the tooltip for effects and unlisted stats.') + notice;
     element<HTMLElement>(`.item-name[data-index="${index}"]`).focus({ preventScroll: true });
   } catch {
     if (!form.isConnected || lookupVersions[index] !== version) return;

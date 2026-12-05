@@ -40,7 +40,7 @@
         <div class="item-grid" id="items"></div>
         <div class="breakdown-heading"><div><div class="section-kicker">THE DETAILS</div><h2>Stat breakdown</h2></div><span class="breakdown-note">VALUES ARE EDITABLE</span></div>
         <div class="stat-table" id="stat-table"></div>
-        <div class="disclaimer"><span>i</span><p>Weapon DPS weights are estimates for melee weapons in the selected hand. Speed effects, weapon type, poisons, procs, set bonuses, gems, enchants, caps, and other effects are not modeled. Verify imported stats against the Wowhead tooltip.</p></div>
+        <div class="disclaimer"><span>i</span><p>Hit and crit percentages are converted to estimated level-60 rating; tooltip rounding may affect the result. Weapon DPS weights are estimates for melee weapons in the selected hand. Speed effects, weapon type, poisons, procs, set bonuses, gems, enchants, caps, and other effects are not modeled. Verify imported stats against the Wowhead tooltip.</p></div>
       </section>
 
       <section id="gear-workspace" class="inventory" aria-labelledby="inventory-title" hidden>
@@ -62,7 +62,7 @@
           <form id="inventory-lookup"><div class="lookup"><label class="sr-only" for="inventory-query">Item name, Wowhead URL or ID</label><input id="inventory-query" name="query" placeholder="Item name, Wowhead URL or ID" autocomplete="off"><button type="submit">Find item</button></div><label class="bonus-field" for="inventory-bonus"><span>Bonus ID <small>(optional)</small></span><input id="inventory-bonus" name="bonus" placeholder="e.g. 12721" autocomplete="off"></label></form>
           <p id="inventory-message" class="lookup-message" aria-live="polite"></p><div id="inventory-results" class="search-results" hidden></div>
         </div>
-        <div class="disclaimer"><span>i</span><p>Scores are estimates. Weapon type filters the selected setup, but speed effects, weapon type bonuses, poisons, procs, set bonuses, gems, enchants and caps are not scored. Check class, level and weapon proficiency in game. Unresolved items can change the result.</p></div>
+        <div class="disclaimer"><span>i</span><p>Scores are estimates. Hit and crit percentages are converted to estimated level-60 rating; tooltip rounding may affect the result. Weapon type filters the selected setup, but speed effects, weapon type bonuses, poisons, procs, set bonuses, gems, enchants and caps are not scored. Check class, level and weapon proficiency in game. Unresolved items can change the result.</p></div>
       </section>
 
       <section id="dungeon-workspace" class="inventory" aria-labelledby="dungeon-title" hidden>
@@ -79,7 +79,7 @@
           <p id="dungeon-message" class="lookup-message" role="status" aria-live="polite"></p>
         </form>
         <div id="dungeon-results" class="dungeon-results"></div>
-        <div class="disclaimer"><span>i</span><p>Totals add the best distinct item gains per equipped slot, not drop chances or clear time. Results use base item stats and are incomplete when slots or sources are missing. Check boss drops, class, level, proficiency and unique restrictions in game. Enchants, procs, weapon speed effects and other unmodeled effects are not scored.</p></div>
+        <div class="disclaimer"><span>i</span><p>Totals add the best distinct item gains per equipped slot, not drop chances or clear time. Rings and trinkets are compared against the weakest known equipped item in each pair. Hit and crit percentages are converted to estimated level-60 rating; tooltip rounding may affect the result. Results use base item stats and are incomplete when slots or sources are missing. Check boss drops, class, level, proficiency and unique restrictions in game. Enchants, procs, weapon speed effects and other unmodeled effects are not scored.</p></div>
       </section>
 
       <aside class="weights-panel" aria-labelledby="weights-title">

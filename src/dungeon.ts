@@ -1,4 +1,4 @@
-import { STATS, parseTooltipStats, parseTooltipWeapon, parseTooltipWeaponType, scoreItem } from './compare.ts';
+import { STATS, parseTooltipPercentRatings, parseTooltipStats, parseTooltipWeapon, parseTooltipWeaponType, scoreItem } from './compare.ts';
 import type { StatValues, WeaponWeights } from './compare.ts';
 import { slotGroup, tooltipSlot } from './simc.ts';
 import type { GearSlot, SimcItem, WeaponPlaystyle } from './simc.ts';
@@ -14,7 +14,9 @@ const ignoredSlots = new Set(['shirt', 'tabard']);
 
 export function hasScorableData(tooltip: string): boolean {
   const ids = new Set<number>(STATS.flatMap(stat => [...stat.ids]));
+  const percentRatings = parseTooltipPercentRatings(tooltip);
   return [...tooltip.matchAll(/<!--(?:stat|rtg)(\d+)-->\s*[+-]?[\d,]+(?:\.\d+)?/g)].some(match => ids.has(Number(match[1])))
+    || percentRatings.hit !== 0 || percentRatings.crit !== 0
     || (tooltipSlot(tooltip)?.group === 'weapons' && parseTooltipWeapon(tooltip) != null);
 }
 
@@ -65,6 +67,12 @@ function itemScore(tooltip: string, slot: GearSlot, weights: StatValues, weaponW
 export function rankDungeons(index: readonly SearchItem[], equipped: readonly DungeonGear[], level: number, weights: StatValues, weaponWeights: WeaponWeights, playstyle: WeaponPlaystyle, daggerOffHand: boolean): DungeonRank[] {
   const gear = new Map<GearSlot, GearData>();
   for (const entry of equipped) gear.set(entry.item.slot, { tooltip: entry.tooltip, id: entry.item.id });
+  const comparisonSlots = new Map<string, GearSlot>();
+  for (const group of ['finger', 'trinket'] as const) {
+    const candidates = [...gear.entries()].filter(([slot]) => slotGroup(slot) === group);
+    const worst = candidates.sort(([, left], [, right]) => scoreItem(parseTooltipStats(left.tooltip), weights) - scoreItem(parseTooltipStats(right.tooltip), weights))[0];
+    if (worst) comparisonSlots.set(group, worst[0]);
+  }
   const dungeons = new Map<string, DungeonOffer[]>();
   for (const item of index) {
     const tooltip = item.tooltipHtml;
@@ -73,7 +81,9 @@ export function rankDungeons(index: readonly SearchItem[], equipped: readonly Du
     // The cache does not associate individual boss names with individual sources.
     if (sources.length !== 1 || item.sourceTypes?.some(type => type === 'Raid' || type === 'WorldBoss')) continue;
     const source = sources[0]!;
-    const candidates = [...gear.entries()].filter(([slot]) => eligibleHand(tooltip, slot, playstyle, daggerOffHand));
+    const group = tooltipSlot(tooltip)!.group;
+    const comparisonSlot = comparisonSlots.get(group);
+    const candidates = [...gear.entries()].filter(([slot]) => eligibleHand(tooltip, slot, playstyle, daggerOffHand) && (!comparisonSlot || slot === comparisonSlot));
     for (const [slot, current] of candidates) {
       if (current.id === String(item.itemId)) continue;
       if (/\bUnique(?:-Equipped)?\b/i.test(tooltip) && [...gear.entries()].some(([otherSlot, other]) => otherSlot !== slot && other.id === String(item.itemId))) continue;

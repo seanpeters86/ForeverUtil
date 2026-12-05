@@ -14,6 +14,7 @@ const element = <T extends HTMLElement>(selector: string): T => {
 };
 const escapeHTML = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
 const playstyles: WeaponPlaystyle[] = ['subtlety-swap', 'dagger', 'combat', 'mutilate', 'custom'];
+const qualityAttribute = (quality: number | undefined) => quality !== undefined && Number.isInteger(quality) && quality >= 0 && quality <= 7 ? ` data-quality="${quality}"` : '';
 
 export function setupDungeonFinder(getWeights: () => { weights: StatValues; weaponWeights: WeaponWeights }, loadIndex: () => Promise<readonly SearchItem[]>): () => void {
   const form = element<HTMLFormElement>('#dungeon-form');
@@ -43,11 +44,28 @@ export function setupDungeonFinder(getWeights: () => { weights: StatValues; weap
     }
     results.innerHTML = ranks.map((rank, i) => {
       const selected = new Set(rank.best.map(offer => `${offer.item.itemId}:${offer.slot}`));
-      const rows = rank.offers.map(offer => {
-        const key = `${offer.item.itemId}:${offer.slot}`;
-        return `<li><div><a href="https://www.wowhead.com/forever/item=${offer.item.itemId}" target="_blank" rel="noopener noreferrer">${escapeHTML(offer.item.name)}</a><small>${escapeHTML(offer.bosses.join(', '))} · ${escapeHTML(offer.slot.replaceAll('_', ' '))}${selected.has(key) ? ' · counted in total' : ''}</small></div><strong>+${offer.gain.toFixed(2)} EP</strong></li>`;
+      const byItem = new Map<number, typeof rank.offers>();
+      for (const offer of rank.offers) {
+        const offers = byItem.get(offer.item.itemId) ?? [];
+        offers.push(offer);
+        byItem.set(offer.item.itemId, offers);
+      }
+      const rows = [...byItem.values()].map(offers => {
+        const offer = offers[0]!;
+        const slots = [...new Set(offers.map(value => value.slot))];
+        const counted = offers.some(value => selected.has(`${value.item.itemId}:${value.slot}`));
+        const isWeapon = slots.some(slot => slot === 'main_hand' || slot === 'off_hand');
+        const values = isWeapon
+          ? offers.map(value => `${value.slot === 'main_hand' ? 'Main hand' : 'Off hand'} +${value.gain.toFixed(2)}`).join(' · ')
+          : `+${offer.gain.toFixed(2)}`;
+        const slotLabels = slots.map(slot => slot === 'finger1' || slot === 'finger2' ? 'ring' : slot === 'trinket1' || slot === 'trinket2' ? 'trinket' : slot.replaceAll('_', ' '));
+        const icon = offer.item.iconName && /^[a-z0-9_]+$/i.test(offer.item.iconName)
+          ? `<img src="https://wow.zamimg.com/images/wow/icons/small/${offer.item.iconName}.jpg" alt="" loading="lazy">`
+          : '<span aria-hidden="true">◆</span>';
+        return `<li><span class="dungeon-item-icon"${qualityAttribute(offer.item.quality)}>${icon}</span><div class="dungeon-item-identity"><a href="https://www.wowhead.com/forever/item=${offer.item.itemId}" data-wowhead="item=${offer.item.itemId}&amp;dataEnv=16"${qualityAttribute(offer.item.quality)} target="_blank" rel="noopener noreferrer">${escapeHTML(offer.item.name)}</a><small>${escapeHTML(offer.bosses.join(', '))} · ${escapeHTML(slotLabels.join(', '))}${counted ? ' · counted in total' : ''}</small></div><strong>${values} EP</strong></li>`;
       }).join('');
-      return `<details class="dungeon-card"><summary><span><small>#${i + 1} · ${rank.offers.length} SLOT UPGRADE${rank.offers.length === 1 ? '' : 'S'}</small><strong>${escapeHTML(rank.dungeon)}</strong></span><span class="dungeon-total">+${rank.total.toFixed(2)} EP <small>POTENTIAL</small></span></summary><ul>${rows}</ul></details>`;
+      const itemCount = byItem.size;
+      return `<details class="dungeon-card"><summary><span><small>#${i + 1} · ${itemCount} ITEM UPGRADE${itemCount === 1 ? '' : 'S'}</small><strong>${escapeHTML(rank.dungeon)}</strong></span><span class="dungeon-total">+${rank.total.toFixed(2)} EP <small>POTENTIAL</small></span></summary><ul>${rows}</ul></details>`;
     }).join('');
     window.$WowheadPower?.refreshLinks();
   }

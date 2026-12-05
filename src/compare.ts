@@ -96,6 +96,19 @@ export function itemIdFromInput(input: string): string | null {
   return itemReferenceFromInput(input)?.id ?? null;
 }
 
+export function parseTooltipPercentRatings(tooltip: string): Pick<StatValues, 'hit' | 'crit'> {
+  const ratings = { hit: 0, crit: 0 };
+  const effects = tooltip.split('<!--itemEffects:1-->')[0] ?? '';
+  const pattern = /<span\b[^>]*>\s*Equip:\s*Improves your chance to (hit|get a critical strike) by ([\d.]+)%\.\s*<\/span>/gi;
+  for (const match of effects.matchAll(pattern)) {
+    const value = Number(match[2]);
+    if (!Number.isFinite(value)) continue;
+    if (match[1]?.toLowerCase() === 'hit') ratings.hit += value * 10;
+    else ratings.crit += value * 14;
+  }
+  return { hit: Number(ratings.hit.toFixed(4)), crit: Number(ratings.crit.toFixed(4)) };
+}
+
 export function parseTooltipStats(tooltip: string): StatValues {
   const stats = emptyStats();
   const markers = /<!--(?:stat|rtg)(\d+)-->\s*([+-]?[\d,]+(?:\.\d+)?)/g;
@@ -103,5 +116,8 @@ export function parseTooltipStats(tooltip: string): StatValues {
     const stat = STATS.find(entry => (entry.ids as readonly number[]).includes(Number(match[1])));
     if (stat && match[2]) stats[stat.key] += Number(match[2].replaceAll(',', ''));
   }
+  const percentRatings = parseTooltipPercentRatings(tooltip);
+  stats.hit += percentRatings.hit;
+  stats.crit += percentRatings.crit;
   return stats;
 }

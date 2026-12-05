@@ -42,6 +42,26 @@ test('parses base and equip stat markers without counting other effects', () => 
   assert.equal(stats.crit, 8);
 });
 
+test('estimates hit and crit rating from permanent Forever tooltip effects', () => {
+  const blackstone = '<td>Finger</td><span><!--stat7-->+6 Stamina</span><span class="q2">Equip: Improves your chance to hit by 1.0%.</span><span class="q2">Equip: +<!--rtg38-->20 Attack Power.</span><!--itemEffects:1-->';
+  const stats = parseTooltipStats(blackstone);
+  assert.equal(stats.hit, 10);
+  assert.equal(stats.attackPower, 20);
+  assert.equal(stats.stamina, 6);
+  assert.equal(scoreItem(stats, defaultWeights()).toFixed(2), '40.26');
+  const both = parseTooltipStats('<span class="q2">Equip: Improves your chance to hit by 1.0%.</span><span class="q2">Equip: Improves your chance to get a critical strike by 1.0%.</span><!--itemEffects:1-->');
+  assert.equal(both.hit, 10);
+  assert.equal(both.crit, 14);
+  const fractional = parseTooltipStats('<span class="q2">Equip: Improves your chance to get a critical strike by 0.4%.</span>');
+  assert.equal(fractional.crit, 5.6);
+});
+
+test('does not interpret procs, spell crit, set bonuses or rating percentage markers as equipped hit and crit', () => {
+  const stats = parseTooltipStats('<span class="q2">Chance on hit: Improves your chance to hit by 1.0%.</span><span class="q2">Equip: Improves your chance to get a critical strike with spells by 1.0%.</span><!--rtg%32-->1.2%<!--itemEffects:1--><span class="q2">Equip: Improves your chance to hit by 1.0%.</span>');
+  assert.equal(stats.hit, 0);
+  assert.equal(stats.crit, 0);
+});
+
 test('preserves bonus IDs from Wowhead URLs', () => {
   assert.deepEqual(itemReferenceFromInput('https://www.wowhead.com/forever/item=15242/honed-stiletto?bonus=12721'), { id: '15242', bonus: '12721' });
   assert.deepEqual(itemReferenceFromInput('https://www.wowhead.com/forever/item=15242?bonus=12721:12345'), { id: '15242', bonus: '12721:12345' });
@@ -93,6 +113,7 @@ test('detects whether a requested bonus changed visible item data', () => {
   assert.equal(bonusChangesItem(base.replace('+2', '+3'), base), true);
   assert.equal(bonusChangesItem('<!--dmg-->15 - 29 Damage', '<!--dmg-->14 - 29 Damage'), true);
   assert.equal(bonusChangesItem('<!--scstart2:7-->', '<!--scstart2:15-->'), true);
+  assert.equal(bonusChangesItem('<span>Equip: Improves your chance to hit by 1.0%.</span>', '<span>Equip: Improves your chance to hit by 0.5%.</span>'), true);
 });
 
 test('keeps invalid bonus IDs unresolved instead of silently applying them', () => {
