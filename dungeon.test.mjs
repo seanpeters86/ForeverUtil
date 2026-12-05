@@ -57,6 +57,38 @@ test('sums the best distinct upgrades per slot and sorts dungeons by gain', () =
   assert.equal(result[1].offers.length, 3);
 });
 
+test('splits Dire Maul and Stratholme drops by wing', () => {
+  const gear = [equipped('finger1', 1, ring(4)), equipped('finger2', 2, ring(8))];
+  const items = [
+    drop(10, ring(10), 'Dire Maul', ['Hydrospawn']),
+    drop(15, ring(11), 'Dire Maul', ['Alzzin the Wildshaper']),
+    drop(11, ring(12), 'Dire Maul', ['Tendris Warpwood']),
+    drop(12, ring(14), 'Dire Maul', ['King Gordok']),
+    drop(13, ring(10), 'Stratholme', ['Balnazzar']),
+    drop(14, ring(12), 'Stratholme', ['Baron Rivendare']),
+    drop(16, ring(11), 'Stratholme', ["Sothos and Jarien's Heirlooms", 'Jarien and Sothos']),
+  ];
+  const results = rank(items, gear);
+  assert.deepEqual(results.map(result => result.dungeon).sort(), [
+    'Dire Maul - East',
+    'Dire Maul - North',
+    'Dire Maul - West',
+    'Stratholme - Dead',
+    'Stratholme - Live',
+  ]);
+  assert.equal(results.find(result => result.dungeon === 'Dire Maul - East')?.offers.length, 2);
+  assert.equal(results.find(result => result.dungeon === 'Stratholme - Live')?.offers.length, 2);
+});
+
+test('does not assign unknown or mixed-wing boss sources to a dungeon wing', () => {
+  const gear = [equipped('finger1', 1, ring(4))];
+  const result = rank([
+    drop(10, ring(10), 'Dire Maul', ['Hydrospawn', 'King Gordok']),
+    drop(11, ring(10), 'Stratholme', ['Unknown boss']),
+  ], gear);
+  assert.equal(result.length, 0);
+});
+
 test('compares rings and trinkets only against the weakest equipped item in each pair', () => {
   const gear = [
     equipped('finger1', 1, ring(4)), equipped('finger2', 2, ring(8)),

@@ -11,6 +11,58 @@ type GearData = { tooltip: string; id: string };
 
 const armorSlots = new Set(['head', 'shoulder', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet']);
 const ignoredSlots = new Set(['shirt', 'tabard']);
+const dungeonWings: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'dire maul': {
+    'alzzin the wildshaper': 'East',
+    hydrospawn: 'East',
+    isalien: 'East',
+    lethtendris: 'East',
+    pusillin: 'East',
+    "tsu'zee": 'East',
+    'zevrim thornhoof': 'East',
+    'illyanna ravenoak': 'West',
+    "immol'thar": 'West',
+    "lord hel'nurath": 'West',
+    'magister kalendris': 'West',
+    'prince tortheldrin': 'West',
+    'shen\'dralar provisioner': 'West',
+    'tendris warpwood': 'West',
+    'captain kromcrush': 'North',
+    "cho'rush the observer": 'North',
+    "guard mol'dar, guard fengus, guard slip'kik": 'North',
+    "guard mol'dar, guard slip'kik, guard fengus": 'North',
+    'king gordok': 'North',
+    "knot thimblejack's cache": 'North',
+    'stomper kreeg': 'North',
+    tribute: 'North',
+  },
+  stratholme: {
+    'archivist galford': 'Live',
+    balnazzar: 'Live',
+    'cannon master willey': 'Live',
+    'crimson hammersmith': 'Live',
+    'ezra grimm': 'Live',
+    'hearthsinger forresten': 'Live',
+    'magistrate barthilas': 'Live',
+    'malor the zealous': 'Live',
+    'postmaster malown': 'Live',
+    "sothos and jarien's heirlooms": 'Live',
+    "sothos and jarien's heirlooms, jarien and sothos": 'Live',
+    'jarien and sothos': 'Live',
+    'sothos and jarien': 'Live',
+    'the unforgiven': 'Live',
+    'timmy the cruel': 'Live',
+    balzaphon: 'Dead',
+    'baron rivendare': 'Dead',
+    'baroness anastari': 'Dead',
+    'black guard swordsmith': 'Dead',
+    'maleki the pallid': 'Dead',
+    "nerub'enkan": 'Dead',
+    'ramstein the gorger': 'Dead',
+    skul: 'Dead',
+    stonespine: 'Dead',
+  },
+};
 
 export function hasScorableData(tooltip: string): boolean {
   const ids = new Set<number>(STATS.flatMap(stat => [...stat.ids]));
@@ -64,6 +116,15 @@ function itemScore(tooltip: string, slot: GearSlot, weights: StatValues, weaponW
   return scoreItem(parseTooltipStats(tooltip), weights, weapon?.dps ?? 0, handWeight);
 }
 
+function splitDungeon(name: string, key: string, bosses: readonly string[]): { name: string; key: string } | null {
+  const wings = dungeonWings[name.toLocaleLowerCase()];
+  if (!wings) return { name, key };
+  const bossWings = bosses.map(boss => wings[boss.toLocaleLowerCase()]);
+  if (bossWings.some(wing => !wing) || new Set(bossWings).size !== 1) return null;
+  const wing = bossWings[0]!;
+  return { name: `${name} - ${wing}`, key: `${key}::${wing.toLocaleLowerCase()}` };
+}
+
 export function rankDungeons(index: readonly SearchItem[], equipped: readonly DungeonGear[], level: number, weights: StatValues, weaponWeights: WeaponWeights, playstyle: WeaponPlaystyle, daggerOffHand: boolean): DungeonRank[] {
   const gear = new Map<GearSlot, GearData>();
   for (const entry of equipped) gear.set(entry.item.slot, { tooltip: entry.tooltip, id: entry.item.id });
@@ -81,6 +142,8 @@ export function rankDungeons(index: readonly SearchItem[], equipped: readonly Du
     // The cache does not associate individual boss names with individual sources.
     if (sources.length !== 1 || item.sourceTypes?.some(type => type === 'Raid' || type === 'WorldBoss')) continue;
     const source = sources[0]!;
+    const dungeon = splitDungeon(source.name, source.key, item.bossNames);
+    if (!dungeon) continue;
     const group = tooltipSlot(tooltip)!.group;
     const comparisonSlot = comparisonSlots.get(group);
     const candidates = [...gear.entries()].filter(([slot]) => eligibleHand(tooltip, slot, playstyle, daggerOffHand) && (!comparisonSlot || slot === comparisonSlot));
@@ -89,10 +152,10 @@ export function rankDungeons(index: readonly SearchItem[], equipped: readonly Du
       if (/\bUnique(?:-Equipped)?\b/i.test(tooltip) && [...gear.entries()].some(([otherSlot, other]) => otherSlot !== slot && other.id === String(item.itemId))) continue;
       const gain = itemScore(tooltip, slot, weights, weaponWeights) - itemScore(current.tooltip, slot, weights, weaponWeights);
       if (gain <= 0.005) continue;
-      const offer = { item, dungeon: source.name, bosses: item.bossNames, slot, gain };
-      const list = dungeons.get(source.key) ?? [];
+      const offer = { item, dungeon: dungeon.name, bosses: item.bossNames, slot, gain };
+      const list = dungeons.get(dungeon.key) ?? [];
       list.push(offer);
-      dungeons.set(source.key, list);
+      dungeons.set(dungeon.key, list);
     }
   }
   return [...dungeons.values()].map(offers => {
