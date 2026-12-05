@@ -135,6 +135,26 @@ h1 span { color: var(--positive); }
 .weapon-setup-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 0 0 12px; }
 .weapon-setup-controls > label:first-child { color: var(--secondary); font: 700 10px var(--mono-font); }
 .weapon-setup-controls select { max-width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); background: var(--surface); }
+.dungeon-baselines { margin-top: 16px; }
+.dungeon-baselines p { color: var(--secondary); font-size: 12px; line-height: 1.5; }
+.dungeon-baseline-fields { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.dungeon-baseline-field { flex: 1 1 200px; min-width: 0; color: var(--secondary); font: 700 10px var(--mono-font); }
+.baseline-picker { position: relative; margin-top: 6px; font: 12px var(--body-font); }
+.baseline-picker summary { display: flex; align-items: center; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); background: var(--surface-soft); cursor: pointer; list-style: none; }
+.baseline-picker summary::-webkit-details-marker { display: none; }
+.baseline-picker summary::after { content: '▾'; margin-left: auto; padding-left: 8px; }
+.baseline-picker summary:focus-visible { outline: 2px solid #d79b53; outline-offset: 3px; }
+.baseline-picker summary > span { min-width: 0; }
+.baseline-options { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.baseline-options button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border: 0; color: var(--ink); background: var(--surface); text-align: left; }
+.baseline-options button:hover, .baseline-options button:focus-visible { background: var(--surface-soft); }
+.baseline-options button:disabled { opacity: .5; cursor: not-allowed; }
+.baseline-weapon { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.baseline-weapon img, .baseline-weapon .baseline-icon { width: 28px; height: 28px; flex: none; border: 1px solid var(--quality-color, var(--line)); }
+.baseline-icon { display: grid; place-items: center; }
+.baseline-weapon-text { min-width: 0; overflow-wrap: anywhere; }
+.baseline-weapon-name { color: var(--quality-color, var(--ink)); font-weight: 700; }
+.baseline-weapon-text small { display: block; color: var(--secondary); font-size: 11px; }
 .dagger-option { display: inline-flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 12px; }
 .dagger-option input { accent-color: var(--accent); }
 .inventory-summary { padding: 13px 15px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--secondary); font-size: 12px; line-height: 1.5; }

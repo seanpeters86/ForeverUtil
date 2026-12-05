@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { defaultWeaponWeights, emptyStats } from './src/compare.ts';
-import { hasScorableData, rankDungeons, rogueEligible, simcCharacter } from './src/dungeon.ts';
+import { hasScorableData, hasUnsupportedDungeonModifiers, itemScore, rankDungeons, rogueEligible, simcCharacter, weaponBaselineEligible, weaponBaselinesConflict } from './src/dungeon.ts';
+import { parseSimcExport } from './src/simc.ts';
 
 const weights = { ...emptyStats(), agility: 1 };
 const armor = (slot, kind, agility, extra = '') => `<td>${slot}</td><!--scstart4:${kind}--><!--stat3-->+${agility} Agility<br>Requires Level <!--rlvl-->10${extra}`;
@@ -20,6 +21,20 @@ test('requires a single Rogue character and a valid level', () => {
   assert.equal(simcCharacter('rogue="name"\n'), null);
   assert.equal(simcCharacter('rogue="name"\nlevel=0'), null);
   assert.equal(simcCharacter('rogue="a"\nrogue="b"\nlevel=60'), null);
+});
+
+test('allows numeric content tuning for dungeon baselines without accepting other modifiers', () => {
+  const items = parseSimcExport('rogue="Pub Reaper"\nlevel=53\nmain_hand=,id=9467,content_tuning=5255\noff_hand=,id=17752,content_tuning=5243');
+  assert.deepEqual(items.map(item => item.modifiers), [['content_tuning=5255'], ['content_tuning=5243']]);
+  assert.ok(items.every(item => !hasUnsupportedDungeonModifiers(item)));
+  const gear = items.map(item => ({ item, tooltip: weapon(15, 'One-Hand', 10) }));
+  const result = rank([drop(3, weapon(15, 'One-Hand', 20))], gear, 'mutilate');
+  assert.deepEqual(result[0].offers.map(offer => offer.slot), ['main_hand', 'off_hand']);
+  for (const modifier of ['content_tuning=', 'content_tuning=abc', 'content_tuning=1:2', 'upgrade_id=123']) {
+    assert.equal(hasUnsupportedDungeonModifiers({ ...items[0], modifiers: [modifier] }), true);
+  }
+  assert.equal(hasUnsupportedDungeonModifiers({ ...items[0], modifiers: ['enchant_id=8487', 'content_tuning=5255'] }), false);
+  assert.equal(hasUnsupportedDungeonModifiers({ ...items[0], modifiers: ['content_tuning=5255', 'upgrade_id=123'] }), true);
 });
 
 test('excludes inappropriate armor, class, level, requirements and unknown data', () => {
@@ -126,4 +141,37 @@ test('filters weapons by hand and chosen setup and prevents duplicate unique equ
   assert.deepEqual(bothHands?.map(offer => [offer.slot, Number(offer.gain.toFixed(2))]), [['main_hand', 98.1], ['off_hand', 19.2]]);
   const unique = { ...drop(2, `${weapon(15, 'One-Hand', 20)}<br>Unique-Equipped`) };
   assert.equal(rank([unique], gear).length, 0);
+});
+
+test('bag weapon baselines respect hands, setup and distinct owned items', () => {
+  const dagger = equipped('main_hand', 10, weapon(15, 'One-Hand', 10));
+  const sword = equipped('main_hand', 11, weapon(7, 'Main Hand', 12));
+  const offDagger = equipped('off_hand', 12, weapon(15, 'Off Hand', 8));
+  assert.equal(weaponBaselineEligible(dagger, 'main_hand', 'mutilate', true), true);
+  assert.equal(weaponBaselineEligible(dagger, 'off_hand', 'mutilate', true), true);
+  assert.equal(weaponBaselineEligible(sword, 'main_hand', 'mutilate', true), false);
+  assert.equal(weaponBaselineEligible(sword, 'main_hand', 'combat', false), true);
+  assert.equal(weaponBaselineEligible(sword, 'off_hand', 'combat', false), false);
+  assert.equal(weaponBaselineEligible(offDagger, 'main_hand', 'mutilate', true), false);
+  assert.equal(weaponBaselineEligible(offDagger, 'off_hand', 'mutilate', true), true);
+  assert.equal(weaponBaselineEligible(equipped('main_hand', 13, weapon(15, 'Two-Hand', 20)), 'main_hand', 'custom', false), false);
+  assert.equal(weaponBaselinesConflict(dagger, dagger), true);
+  assert.equal(weaponBaselinesConflict(dagger, { ...dagger }), false);
+  const unique = { ...dagger, tooltip: `${dagger.tooltip}<br>Unique-Equipped` };
+  assert.equal(weaponBaselinesConflict(unique, { ...unique }), true);
+  assert.equal(weaponBaselinesConflict(unique, offDagger), false);
+});
+
+test('selected bag weapon score is used as the chosen hand baseline', () => {
+  const [bag] = parseSimcExport('rogue="name"\nlevel=53\n### Gear from Bags\n# Bag dagger (50)\n# main_hand=,id=42');
+  const baseline = { item: { ...bag, slot: 'off_hand' }, tooltip: weapon(15, 'One-Hand', 15) };
+  const result = rank([drop(43, weapon(15, 'One-Hand', 20))], [baseline], 'mutilate');
+  assert.deepEqual(result[0].offers.map(offer => [offer.slot, Number(offer.gain.toFixed(2))]), [['off_hand', 9.6]]);
+});
+
+test('baseline EP uses stats and the selected hand weapon weight', () => {
+  const tooltip = `${weapon(15, 'One-Hand', 10)}<!--stat3-->+5 Agility`;
+  assert.equal(Number(itemScore(tooltip, 'main_hand', weights, defaultWeaponWeights()).toFixed(2)), 103.1);
+  assert.equal(Number(itemScore(tooltip, 'off_hand', weights, defaultWeaponWeights()).toFixed(2)), 24.2);
+  assert.equal(Number(itemScore(tooltip, 'off_hand', weights, { mainHand: 2, offHand: 4 }).toFixed(2)), 45);
 });

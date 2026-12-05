@@ -76,10 +76,17 @@
             <label class="dagger-option"><input id="dungeon-dagger" type="checkbox" checked> Dagger off hand</label>
           </div>
           <div class="form-actions"><button class="primary-button" type="submit">Find upgrades</button><span>Uses the selected stat weights.</span></div>
+          <div id="dungeon-baselines" class="dungeon-baselines" hidden>
+            <p>Compare weapons against equipped gear or a compatible weapon from your bags.</p>
+            <div class="dungeon-baseline-fields">
+              <div class="dungeon-baseline-field"><span id="dungeon-main-label">MAIN-HAND BASELINE</span><details id="dungeon-main-baseline" class="baseline-picker"><summary aria-labelledby="dungeon-main-label dungeon-main-value"><span id="dungeon-main-value"></span></summary><div class="baseline-options" role="group" aria-labelledby="dungeon-main-label"></div></details></div>
+              <div class="dungeon-baseline-field"><span id="dungeon-off-label">OFF-HAND BASELINE</span><details id="dungeon-off-baseline" class="baseline-picker"><summary aria-labelledby="dungeon-off-label dungeon-off-value"><span id="dungeon-off-value"></span></summary><div class="baseline-options" role="group" aria-labelledby="dungeon-off-label"></div></details></div>
+            </div>
+          </div>
           <p id="dungeon-message" class="lookup-message" role="status" aria-live="polite"></p>
         </form>
         <div id="dungeon-results" class="dungeon-results"></div>
-        <div class="disclaimer"><span>i</span><p>Totals add the best distinct item gains per equipped slot, not drop chances or clear time. Rings and trinkets are compared against the weakest known equipped item in each pair. Hit and crit percentages are converted to estimated level-60 rating; tooltip rounding may affect the result. Results use base item stats and are incomplete when slots or sources are missing. Check boss drops, class, level, proficiency and unique restrictions in game. Enchants, procs, weapon speed effects and other unmodeled effects are not scored.</p></div>
+        <div class="disclaimer"><span>i</span><p>Totals add the best distinct item gains per equipped slot, not drop chances or clear time. Rings and trinkets are compared against the weakest known equipped item in each pair. Hit and crit percentages are converted to estimated level-60 rating; tooltip rounding may affect the result. Results use base item stats and are incomplete when slots or sources are missing. Content tuning is ignored, so imported stats may differ from in-game values. Check boss drops, class, level, proficiency and unique restrictions in game. Enchants, procs, weapon speed effects and other unmodeled effects are not scored.</p></div>
       </section>
 
       <aside class="weights-panel" aria-labelledby="weights-title">
