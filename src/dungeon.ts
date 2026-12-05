@@ -1,0 +1,110 @@
+import { STATS, parseTooltipStats, parseTooltipWeapon, parseTooltipWeaponType, scoreItem } from './compare.ts';
+import type { StatValues, WeaponWeights } from './compare.ts';
+import { slotGroup, tooltipSlot } from './simc.ts';
+import type { GearSlot, SimcItem, WeaponPlaystyle } from './simc.ts';
+import type { SearchItem } from './wowhead.ts';
+
+export type DungeonGear = { item: SimcItem; tooltip: string };
+export type DungeonOffer = { item: SearchItem; dungeon: string; bosses: readonly string[]; slot: GearSlot; gain: number };
+export type DungeonRank = { dungeon: string; total: number; best: DungeonOffer[]; offers: DungeonOffer[] };
+type GearData = { tooltip: string; id: string };
+
+const armorSlots = new Set(['head', 'shoulder', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet']);
+const ignoredSlots = new Set(['shirt', 'tabard']);
+
+export function hasScorableData(tooltip: string): boolean {
+  const ids = new Set<number>(STATS.flatMap(stat => [...stat.ids]));
+  return [...tooltip.matchAll(/<!--(?:stat|rtg)(\d+)-->\s*[+-]?[\d,]+(?:\.\d+)?/g)].some(match => ids.has(Number(match[1])))
+    || (tooltipSlot(tooltip)?.group === 'weapons' && parseTooltipWeapon(tooltip) != null);
+}
+
+export function simcCharacter(input: string): { level: number } | null {
+  const classes = [...input.matchAll(/^\s*(deathknight|demonhunter|druid|evoker|hunter|mage|monk|paladin|priest|rogue|shaman|warlock|warrior)\s*=/gim)];
+  const level = Number(input.match(/^\s*level\s*=\s*(\d+)\s*$/im)?.[1]);
+  return classes.length === 1 && classes[0]?.[1]?.toLowerCase() === 'rogue' && Number.isInteger(level) && level > 0 ? { level } : null;
+}
+
+function plainText(html: string): string {
+  return html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ');
+}
+
+export function rogueEligible(tooltip: string, level: number): boolean {
+  const slot = tooltipSlot(tooltip);
+  if (!slot || ignoredSlots.has(slot.group) || !hasScorableData(tooltip)) return false;
+  const text = plainText(tooltip);
+  const classes = text.match(/Classes:\s*([^\n]+)/i)?.[1];
+  if (classes && !/\brogue\b/i.test(classes)) return false;
+  const requiredLevel = text.match(/Requires Level\s*(\d+)/i)?.[1];
+  if (requiredLevel && Number(requiredLevel) > level) return false;
+  if (/\b(?:Races|Race):|\b(?:Alliance|Horde) Only\b/i.test(text) || /\bRequires (?!Level\b)/i.test(text)) return false;
+  if (/random enchant|random property|random suffix/i.test(text)) return false;
+  if (armorSlots.has(slot.group) && !/<!--scstart4:2-->/i.test(tooltip)) return false;
+  if (slot.group === 'weapons') return slot.hand !== 'two' && slot.hand !== 'unknown' && parseTooltipWeaponType(tooltip) !== null && parseTooltipWeapon(tooltip) != null;
+  if (slot.group === 'ranged') return /<!--scstart2:(?:2|3|16|18)-->/i.test(tooltip);
+  return true;
+}
+
+function eligibleHand(tooltip: string, slot: GearSlot, playstyle: WeaponPlaystyle, daggerOffHand: boolean): boolean {
+  const info = tooltipSlot(tooltip);
+  if (!info || info.group !== slotGroup(slot)) return false;
+  if (info.group !== 'weapons') return true;
+  const type = parseTooltipWeaponType(tooltip);
+  if (!type || (slot === 'main_hand' && info.hand === 'off') || (slot === 'off_hand' && info.hand === 'main')) return false;
+  if (slot === 'main_hand' && (playstyle === 'dagger' || playstyle === 'mutilate') && type !== 'dagger') return false;
+  if (slot === 'main_hand' && (playstyle === 'combat' || playstyle === 'subtlety-swap') && type === 'dagger') return false;
+  if (slot === 'off_hand' && (daggerOffHand || playstyle === 'mutilate') && type !== 'dagger') return false;
+  return true;
+}
+
+function itemScore(tooltip: string, slot: GearSlot, weights: StatValues, weaponWeights: WeaponWeights): number {
+  const weapon = parseTooltipWeapon(tooltip);
+  const handWeight = slot === 'main_hand' ? weaponWeights.mainHand : slot === 'off_hand' ? weaponWeights.offHand : 0;
+  return scoreItem(parseTooltipStats(tooltip), weights, weapon?.dps ?? 0, handWeight);
+}
+
+export function rankDungeons(index: readonly SearchItem[], equipped: readonly DungeonGear[], level: number, weights: StatValues, weaponWeights: WeaponWeights, playstyle: WeaponPlaystyle, daggerOffHand: boolean): DungeonRank[] {
+  const gear = new Map<GearSlot, GearData>();
+  for (const entry of equipped) gear.set(entry.item.slot, { tooltip: entry.tooltip, id: entry.item.id });
+  const dungeons = new Map<string, DungeonOffer[]>();
+  for (const item of index) {
+    const tooltip = item.tooltipHtml;
+    if (!tooltip || !rogueEligible(tooltip, level) || item.sourceTypes?.includes('Recipe') || !item.bossNames?.length) continue;
+    const sources = (item.sourceTypes ?? []).flatMap((type, i) => type === 'Dungeon' && item.sourceLabels?.[i] && item.sourceKeys?.[i] ? [{ name: item.sourceLabels[i]!, key: item.sourceKeys[i]! }] : []);
+    // The cache does not associate individual boss names with individual sources.
+    if (sources.length !== 1 || item.sourceTypes?.some(type => type === 'Raid' || type === 'WorldBoss')) continue;
+    const source = sources[0]!;
+    const candidates = [...gear.entries()].filter(([slot]) => eligibleHand(tooltip, slot, playstyle, daggerOffHand));
+    for (const [slot, current] of candidates) {
+      if (current.id === String(item.itemId)) continue;
+      if (/\bUnique(?:-Equipped)?\b/i.test(tooltip) && [...gear.entries()].some(([otherSlot, other]) => otherSlot !== slot && other.id === String(item.itemId))) continue;
+      const gain = itemScore(tooltip, slot, weights, weaponWeights) - itemScore(current.tooltip, slot, weights, weaponWeights);
+      if (gain <= 0.005) continue;
+      const offer = { item, dungeon: source.name, bosses: item.bossNames, slot, gain };
+      const list = dungeons.get(source.key) ?? [];
+      list.push(offer);
+      dungeons.set(source.key, list);
+    }
+  }
+  return [...dungeons.values()].map(offers => {
+    const byGroup = new Map<string, DungeonOffer[]>();
+    for (const offer of offers) {
+      const group = slotGroup(offer.slot);
+      const list = byGroup.get(group) ?? [];
+      list.push(offer);
+      byGroup.set(group, list);
+    }
+    const best: DungeonOffer[] = [];
+    for (const group of byGroup.values()) {
+      const ordered = [...group].sort((a, b) => b.gain - a.gain);
+      let selection: DungeonOffer[] = ordered[0] ? [ordered[0]] : [];
+      let value = selection[0]?.gain ?? 0;
+      for (let i = 0; i < ordered.length; i++) for (let j = i + 1; j < ordered.length; j++) {
+        const a = ordered[i]!, b = ordered[j]!;
+        if (a.slot === b.slot || a.item.itemId === b.item.itemId) continue;
+        if (a.gain + b.gain > value) { selection = [a, b]; value = a.gain + b.gain; }
+      }
+      best.push(...selection);
+    }
+    return { dungeon: offers[0]!.dungeon, total: best.reduce((sum, offer) => sum + offer.gain, 0), best, offers: offers.sort((a, b) => b.gain - a.gain) };
+  }).sort((a, b) => b.total - a.total || a.dungeon.localeCompare(b.dungeon));
+}

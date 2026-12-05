@@ -12,9 +12,13 @@ const SearchEntry = Schema.Struct({
   name: Schema.String,
   iconName: Schema.optional(Schema.NullOr(Schema.String)),
   tooltipHtml: Schema.optional(Schema.String),
+  sourceKeys: Schema.optional(Schema.Array(Schema.String)),
+  sourceLabels: Schema.optional(Schema.Array(Schema.String)),
+  sourceTypes: Schema.optional(Schema.Array(Schema.String)),
+  bossNames: Schema.optional(Schema.Array(Schema.String)),
 });
 
-export type SearchItem = { itemId: number; name: string; iconName?: string | null | undefined; quality?: number | undefined };
+export type SearchItem = { itemId: number; name: string; iconName?: string | null | undefined; quality?: number | undefined; tooltipHtml?: string | undefined; sourceKeys?: readonly string[] | undefined; sourceLabels?: readonly string[] | undefined; sourceTypes?: readonly string[] | undefined; bossNames?: readonly string[] | undefined };
 
 export function shouldSearchAsYouType(input: string): boolean {
   const query = input.trim();
@@ -36,7 +40,7 @@ export function fetchItemIndex(fetcher: typeof fetch = fetch) {
     catch: cause => new Error('Could not load item search index', { cause }),
   }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(SearchEntry))),
-    Effect.map(items => items.map(item => ({ itemId: item.itemId, name: item.name, iconName: item.iconName, quality: qualityFromTooltip(item.tooltipHtml ?? '') }))),
+    Effect.map(items => items.map(item => ({ ...item, quality: qualityFromTooltip(item.tooltipHtml ?? '') }))),
   );
 }
 

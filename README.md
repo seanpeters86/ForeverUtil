@@ -24,6 +24,14 @@ Weapons are evaluated as distinct items in compatible hands, using the same edit
 
 Weapon type and speed are shown alongside DPS. When another compatible weapon is slower in the main hand or faster in the off hand, the app flags the tradeoff, but it does not score speed or type effects. The highest-EP pair is an estimate, not a character simulation: verify class, level, proficiency and other restrictions in game. Results are provisional while items or weapon speeds are unresolved. Unknown or unsupported weapon types, two-handers, ranged DPS, unique restrictions, unmodeled SimC modifiers, failed lookups, and bonuses that cannot be verified are excluded from ranking and shown in the list. Multiple bonuses require manual verification. For rings and trinkets, the highest individual score does not determine the best legal pair. Enchants and other export modifiers are not applied, and item levels or scaling encoded in modifiers may differ from the displayed base item.
 
+## Dungeon upgrades
+
+Open **Dungeons** and paste a complete Rogue SimC addon export including the character class and level. Select the weapon setup separately from the weight profile, then find upgrades. The tool uses the current editable stat and weapon DPS weights; changes to weights or weapon setup update the results without another import. This import is independent of **My gear** and does not replace saved gear.
+
+The community Forever item cache supplies dungeon, boss and tooltip data. Only indexed dungeon drops with boss names and an unambiguous dungeon source are included. The cache is unofficial and incomplete; boss associations, availability, and drops should be verified in game. Entries with unknown eligible stats, missing boss data, ambiguous sources, unsupported requirements, or unverified equipped item bonuses and modifiers are excluded. The status identifies equipped slots that could not be compared. Rogue armor slots require leather; only supported Rogue weapons and the chosen hand setup are considered. Class and level restrictions are checked; other restrictions and unique categories still need verification.
+
+The dungeon total adds the best positive gain for each equipped slot, with distinct drops for paired slots. Alternative drops are shown but not all counted. This is potential EP, not expected value per run: drop chances, lockouts, travel and clear times are not available. Enchants and other effects are not scored, and proc-only items are not ranked. Equipped enchant IDs are ignored, other unmodeled modifiers are excluded, and multiple or unverifiable bonuses remain unresolved. Empty or unresolved slots are not treated as zero. Weapon DPS scoring remains an estimate and does not model speed effects or weapon abilities.
+
 ## Run locally
 
 Install Node.js 22.18 or newer, then run:

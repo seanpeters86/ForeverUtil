@@ -178,6 +178,18 @@ h1 span { color: var(--positive); }
 .inventory-add { margin-top: 30px; }
 .inventory-add h2 { margin-bottom: 14px; }
 .inventory-add .lookup input { padding-left: 12px; }
+.dungeon-results { display: grid; gap: 10px; margin-top: 20px; }
+.dungeon-card { border: 1px solid var(--line); background: var(--surface); }
+.dungeon-card summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+.dungeon-card summary > span:first-child { display: grid; gap: 5px; }
+.dungeon-card summary small, .dungeon-card li small, .dungeon-total small { display: block; color: var(--muted); font: 10px/1.5 var(--mono-font); }
+.dungeon-total { color: var(--positive); text-align: right; white-space: nowrap; font: 700 14px var(--mono-font); }
+.dungeon-card ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.dungeon-card li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.dungeon-card li:last-child { border-bottom: 0; }
+.dungeon-card li a { color: var(--ink); font-weight: 700; }
+.dungeon-card li a:hover { text-decoration: underline; }
+.dungeon-card li strong { color: var(--positive); white-space: nowrap; font: 700 11px var(--mono-font); }
 .section-heading, .breakdown-heading { display: flex; align-items: end; justify-content: space-between; gap: 15px; }
 .section-heading { margin-bottom: 16px; }
 h2 { margin-top: 7px; font-size: 22px; line-height: 1.2; font-weight: 700; }
@@ -312,10 +324,10 @@ footer > span:last-child { font: 400 10px var(--body-font); }
   footer { margin-top: 35px; flex-direction: column; }
 }
 @media (max-width: 520px) {
-  .topbar { gap: 16px; padding: 0 15px; }
+  .topbar { gap: 10px; padding: 0 10px; }
   .brand { font-size: 10px; }
   .brand-mark { width: 30px; height: 30px; }
-  .topbar nav { gap: 12px; }
+  .topbar nav { gap: 8px; }
   .topbar nav a { font-size: 11px; }
   .top-right { gap: 4px; }
   .top-right a { font-size: 10px; }
