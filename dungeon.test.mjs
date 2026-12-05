@@ -36,15 +36,42 @@ test('excludes inappropriate armor, class, level, requirements and unknown data'
   assert.equal(rogueEligible(weapon(8, 'Two-Hand', 100), 60), false);
 });
 
+test('ranks items whose only scorable data is equipped hit or crit', () => {
+  const hit = '<td>Finger</td><span class="q2">Equip: Improves your chance to hit by 1.0%.</span><!--itemEffects:1-->';
+  const crit = '<td>Finger</td><span class="q2">Equip: Improves your chance to get a critical strike by 1.0%.</span><!--itemEffects:1-->';
+  assert.equal(hasScorableData(hit), true);
+  assert.equal(rogueEligible(crit, 60), true);
+  const gear = [equipped('finger1', 1, hit)];
+  const result = rankDungeons([drop(2, crit)], gear, 60, { ...emptyStats(), hit: 1, crit: 1 }, defaultWeaponWeights(), 'custom', false);
+  assert.equal(result[0]?.total, 4);
+});
+
 test('sums the best distinct upgrades per slot and sorts dungeons by gain', () => {
   const gear = [equipped('head', 1, armor('Head', 2, 10)), equipped('finger1', 2, ring(4)), equipped('finger2', 3, ring(8))];
   const items = [drop(10, armor('Head', 2, 15)), drop(11, ring(12)), drop(12, ring(10)), drop(13, armor('Head', 2, 30), 'Other')];
   const result = rank(items, gear);
   assert.equal(result[0].dungeon, 'Other');
   assert.equal(result[0].total, 20);
-  assert.equal(result[1].total, 15);
-  assert.deepEqual(new Set(result[1].best.map(offer => offer.item.itemId)), new Set([10, 11, 12]));
-  assert.equal(result[1].offers.length, 5);
+  assert.equal(result[1].total, 13);
+  assert.deepEqual(new Set(result[1].best.map(offer => offer.item.itemId)), new Set([10, 11]));
+  assert.equal(result[1].offers.length, 3);
+});
+
+test('compares rings and trinkets only against the weakest equipped item in each pair', () => {
+  const gear = [
+    equipped('finger1', 1, ring(4)), equipped('finger2', 2, ring(8)),
+    equipped('trinket1', 3, '<td>Trinket</td><!--stat3-->+2 Agility'),
+    equipped('trinket2', 4, '<td>Trinket</td><!--stat3-->+6 Agility'),
+  ];
+  const items = [
+    drop(10, ring(10)), drop(11, ring(12)),
+    drop(12, '<td>Trinket</td><!--stat3-->+10 Agility'),
+  ];
+  const [result] = rank(items, gear);
+  assert.equal(result?.total, 16);
+  assert.deepEqual(result?.offers.map(offer => [offer.item.itemId, offer.slot, offer.gain]).sort((a, b) => a[0] - b[0]), [
+    [10, 'finger1', 6], [11, 'finger1', 8], [12, 'trinket1', 8],
+  ]);
 });
 
 test('does not count the same drop twice, unknown baselines or ambiguous sources', () => {
@@ -60,9 +87,11 @@ test('does not count the same drop twice, unknown baselines or ambiguous sources
 
 test('filters weapons by hand and chosen setup and prevents duplicate unique equipment', () => {
   const gear = [equipped('main_hand', 1, weapon(15, 'One-Hand', 10)), equipped('off_hand', 2, weapon(15, 'One-Hand', 10))];
-  const items = [drop(3, weapon(7, 'Main Hand', 20)), drop(4, weapon(15, 'Off Hand', 20))];
+  const items = [drop(3, weapon(7, 'Main Hand', 20)), drop(4, weapon(15, 'Off Hand', 20)), drop(5, weapon(7, 'One-Hand', 20))];
   assert.deepEqual(rank(items, gear, 'mutilate')[0].offers.map(offer => offer.item.itemId), [4]);
-  assert.deepEqual(rank(items, gear, 'combat')[0].offers.map(offer => offer.item.itemId), [3, 4]);
+  assert.deepEqual(rank(items, gear, 'combat')[0].offers.map(offer => offer.item.itemId), [3, 5, 4, 5]);
+  const bothHands = rank(items, gear, 'combat')[0]?.offers.filter(offer => offer.item.itemId === 5);
+  assert.deepEqual(bothHands?.map(offer => [offer.slot, Number(offer.gain.toFixed(2))]), [['main_hand', 98.1], ['off_hand', 19.2]]);
   const unique = { ...drop(2, `${weapon(15, 'One-Hand', 20)}<br>Unique-Equipped`) };
   assert.equal(rank([unique], gear).length, 0);
 });
